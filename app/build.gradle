@@ -28,8 +28,8 @@ android {
         minSdk = 26
         targetSdk = 37
 
-        versionCode = 61125
-        versionName = '6.08.10'
+        versionCode = 61126
+        versionName = '6.11.26'
         // Restore the versionName resource for layouts
         resValue "string", "versionName", "v" + versionName
 
