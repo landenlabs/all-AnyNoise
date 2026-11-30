@@ -3,6 +3,22 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+
+// Release signing (upload key) comes from the gitignored local.properties, or from environment
+// variables of the same names (GitHub Actions, see .github/workflows/release.yml):
+//   RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+// When RELEASE_STORE_FILE is absent (other clones, CI without secrets) release builds stay
+// unsigned rather than failing.
+def signingProp = { String key ->
+    localProperties.getProperty(key) ?: (System.getenv(key) ?: null)
+}
+def releaseStoreFile = signingProp('RELEASE_STORE_FILE')
+
 android {
     namespace = 'com.landenlabs.allAnyNoise'
     compileSdk = 37
@@ -25,17 +41,13 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Release signing is opt-in via environment variables so a plain local
-    // `assembleRelease` still works (unsigned) without a keystore on disk.
-    // CI (.github/workflows/release.yml) sets these from repo secrets.
-    signingConfigs {
-        release {
-            def ksPath = System.getenv("CI_KEYSTORE_PATH")
-            if (ksPath) {
-                storeFile file(ksPath)
-                storePassword System.getenv("CI_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("CI_KEY_ALIAS")
-                keyPassword System.getenv("CI_KEY_PASSWORD")
+    if (releaseStoreFile) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword signingProp('RELEASE_STORE_PASSWORD')
+                keyAlias signingProp('RELEASE_KEY_ALIAS')
+                keyPassword signingProp('RELEASE_KEY_PASSWORD')
             }
         }
     }
@@ -44,7 +56,7 @@ android {
         release {
             minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (System.getenv("CI_KEYSTORE_PATH")) {
+            if (releaseStoreFile) {
                 signingConfig = signingConfigs.release
             }
         }
@@ -66,6 +78,26 @@ android {
                 // Enable verbose lint reporting during build.
                 options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation"
             }
+        }
+    }
+}
+
+// Include the version in output file names: AnyNoise-6.08.10-release.apk / .aab.
+// archivesName covers the APK; the bundle is renamed after the bundle task since its name
+// isn't consistently derived from archivesName across AGP versions.
+def versionedName = "AnyNoise-${android.defaultConfig.versionName}"
+base.archivesName = versionedName
+
+tasks.configureEach { task ->
+    def match = task.name =~ /^bundle(Debug|Release)$/
+    if (!match.matches()) return
+    def buildType = match.group(1).toLowerCase()
+    task.doLast {
+        def dir = layout.buildDirectory.dir("outputs/bundle/$buildType").get().asFile
+        def target = new File(dir, "$versionedName-${buildType}.aab")
+        dir.listFiles({ File f -> f.name.endsWith('.aab') && f.name != target.name } as FileFilter)?.each { old ->
+            target.delete()
+            old.renameTo(target)
         }
     }
 }
