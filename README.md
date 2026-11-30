@@ -1,8 +1,8 @@
 <table border="0">
   <tr>
     <td>
-      <!-- VERSION -->v6.08.10<br>
-      <!-- DATE -->15-Aug-2026<br>
+      <!-- VERSION -->v6.11.25<br>
+      <!-- DATE -->30-Nov-2026<br>
       Android (Java)<br>
       <a href="https://github.com/landenlabs/all-AnyNoise">Repo</a>
     </td>
@@ -187,7 +187,7 @@ Windows), run from the repo root:
 ```
 
 This updates `VERSION`, `app/build.gradle` (`versionName` and a derived
-`versionCode`), and the `<!-- VERSION -->v6.08.10<!-- DATE -->15-Aug-2026
+`versionCode`), and the `<!-- VERSION -->v6.11.25<!-- DATE -->30-Nov-2026
 README, then commits, tags, and pushes. Pushing the resulting `vX.Y.Z` tag
 triggers `.github/workflows/release.yml`, which builds a signed release APK
 and publishes it to a GitHub Release. That workflow needs these repo secrets
